@@ -1,0 +1,15 @@
+build/
+dist/
+*.user
+*.suo
+.vs/
+bin/
+obj/
+*.log
+.env
+.env.*
+*.pfx
+*.p12
+*.key
+options.txt
+hooks.json

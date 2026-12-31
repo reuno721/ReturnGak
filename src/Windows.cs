@@ -1,0 +1,113 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows;
+using System.Windows.Interop;
+using Microsoft.Win32;
+
+namespace ReturnBell
+{
+    internal static class Desktop
+    {
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w,out int pid);
+        [DllImport("user32.dll")] static extern bool IsIconic(IntPtr w);
+        [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr w,int how);
+        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr w);
+        [DllImport("user32.dll",EntryPoint="GetWindowLongW")] static extern int GetLong(IntPtr h,int index);
+        [DllImport("user32.dll",EntryPoint="SetWindowLongW")] static extern int SetLong(IntPtr h,int index,int value);
+        static IntPtr checkedHandle;
+        static int checkedPid;
+        static Mode? recognized;
+        static DateTime validUntil;
+
+        internal static void Passive(Window window)
+        {
+            IntPtr h=new WindowInteropHelper(window).Handle;
+            const int exStyle=-20, noActivate=0x08000000, toolWindow=0x80;
+            SetLong(h,exStyle,GetLong(h,exStyle)|noActivate|toolWindow);
+        }
+        static bool Match(Process p,Mode mode)
+        {
+            try
+            {
+                if(mode==Mode.Timer) return false;
+                if(mode==Mode.Antigravity)
+                    return p.ProcessName.Equals("Antigravity",StringComparison.OrdinalIgnoreCase)
+                        && p.MainModule.FileVersionInfo.ProductName=="Antigravity";
+                if(!p.ProcessName.Equals("ChatGPT",StringComparison.OrdinalIgnoreCase)
+                    && !p.ProcessName.Equals("Codex",StringComparison.OrdinalIgnoreCase)) return false;
+                var exe=p.MainModule;
+                return string.Equals(exe.FileVersionInfo.ProductName,"Codex",StringComparison.OrdinalIgnoreCase)
+                    || exe.FileName.IndexOf(@"\WindowsApps\OpenAI.Codex_",StringComparison.OrdinalIgnoreCase)>=0;
+            }
+            catch(Exception ex) when(ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception
+                || ex is NotSupportedException || ex is IOException){return false;}
+        }
+        internal static Mode? Foreground()
+        {
+            var h=GetForegroundWindow();
+            if(h==IntPtr.Zero || GetWindowThreadProcessId(h,out var pid)==0) return null;
+            if(h==checkedHandle && pid==checkedPid && DateTime.UtcNow<validUntil) return recognized;
+            checkedHandle=h;checkedPid=pid;validUntil=DateTime.UtcNow.AddSeconds(10);
+            recognized=null;
+            try
+            {
+                using(var p=Process.GetProcessById(pid))
+                {
+                    if(Match(p,Mode.Codex))recognized=Mode.Codex;
+                    else if(Match(p,Mode.Antigravity))recognized=Mode.Antigravity;
+                }
+            }
+            catch(ArgumentException){}
+            return recognized;
+        }
+        internal static IntPtr Target(Mode mode=Mode.Codex)
+        {
+            if(mode!=Mode.Codex && mode!=Mode.Antigravity) return IntPtr.Zero;
+            foreach(var name in mode==Mode.Antigravity?new[]{"Antigravity"}:new[]{"ChatGPT","Codex"})
+            {
+                Process[] list=Process.GetProcessesByName(name);
+                try
+                {
+                    foreach(var p in list)
+                    {
+                        try { var h=p.MainWindowHandle; if(h!=IntPtr.Zero && Match(p,mode)) return h; }
+                        catch(InvalidOperationException){}
+                        catch(System.ComponentModel.Win32Exception){}
+                    }
+                }
+                finally {foreach(var p in list) p.Dispose();}
+            }
+            return IntPtr.Zero;
+        }
+        internal static bool Open(Mode mode)
+        {
+            var hwnd=Target(mode);
+            if(hwnd==IntPtr.Zero) return false;
+            if(IsIconic(hwnd)) ShowWindowAsync(hwnd,9);
+            return SetForegroundWindow(hwnd) || Foreground()==mode;
+        }
+
+        const string RunPath=@"Software\Microsoft\Windows\CurrentVersion\Run";
+        internal static bool AutoStart()
+        {
+            using(var run=Registry.CurrentUser.OpenSubKey(RunPath)) return run?.GetValue("복귀각") is string;
+        }
+        internal static void AutoStart(bool enabled)
+        {
+            using(var run=Registry.CurrentUser.CreateSubKey(RunPath))
+            {
+                if(enabled) run.SetValue("복귀각","\""+System.Windows.Forms.Application.ExecutablePath+"\" --tray");
+                else run.DeleteValue("복귀각",false);
+            }
+        }
+
+        internal static string InstanceKey
+        {
+            get { return @"Local\ReturnBell."+System.Security.Principal.WindowsIdentity.GetCurrent().User.Value; }
+        }
+    }
+}
