@@ -1,0 +1,59 @@
+ReturnGak 1.2.2  |  Windows  |  .NET Framework 4.8
+
+ReturnGak reminds you when Codex or Antigravity finishes a reply while you
+are doing something else. The app uses Korean labels. This guide shows
+each label next to its English meaning.
+
+Getting started
+1. Right-click the ZIP, choose Extract All, and open the extracted folder.
+2. Run the only executable, 복귀각.exe. No installation is required.
+3. Choose 코덱스 (Codex), 안티그래비티 (Antigravity), or 둘 다 (Both).
+4. Select 알림 미리보기 (Preview) to see a sample reminder.
+5. Close the main window. The app keeps running in the system tray.
+   Click its icon near the clock to reopen it. Check hidden icons if needed.
+
+For automatic startup, select Windows 로그인 시 트레이에서 시작
+(Start in the tray when you sign in to Windows).
+
+How reminders work
+- Reminders appear 1, 3, 5 and 10 minutes after a reply finishes.
+- 네, 이제 일할게요 ㅜ (Back to work) brings the relevant app forward.
+- 2분만 더요 (Two more minutes) replaces the remaining automatic reminders
+  with a two-minute snooze. You can snooze each reminder twice.
+- Click the × on a reminder to cancel its remaining alerts.
+- 30분 쉬기 (Pause for 30 minutes) clears pending alerts for both apps.
+  Select 다시 켜기 (Resume) to start monitoring again sooner.
+
+Missing a reminder?
+If an app is active for three seconds, all of its pending reminders clear.
+This also applies before the first alert and when you view a different
+conversation in the same app. A window visible in the background does not
+count. In 둘 다 (Both), returning to one app leaves the other app's alerts
+intact. Right-click the tray icon and choose 로그 보기 (View log) to check
+when replies were detected and why reminders were cleared.
+An alert means a reply ended. It does not confirm the task succeeded.
+
+Using the timer
+Choose 기타 업무 (Other tasks), select 5, 10, 15 or 30 minutes, and click
+타이머 시작 (Start timer). This mode clears pending AI alerts and pauses
+monitoring. The timer alerts you immediately when time runs out. Dismiss
+the alert to return to your previous AI mode.
+
+What happens on your PC
+- Codex mode reads new events under %CODEX_HOME%\sessions or the default
+  %USERPROFILE%\.codex\sessions folder.
+- Antigravity mode registers a Stop hook named returnbell-desktop in
+  %USERPROFILE%\.gemini\config\hooks.json. Switching off Antigravity
+  monitoring or exiting ReturnGak normally removes its entry.
+- Settings and activity logs are in %LOCALAPPDATA%\ReturnBell. The log
+  excludes conversation text, window titles and conversation IDs.
+
+Updating or removing ReturnGak
+Right-click the tray icon and choose 복귀각 종료 (Exit) before replacing
+the executable. If you used ReturnGak.exe before, use only the new copy.
+If the name or location changed, turn startup off and back on in the new
+copy. To uninstall, disable startup, exit and delete the executable.
+You can also remove the ReturnBell folder above to clear settings and logs.
+
+The executable is unsigned. Follow your organization's software policy.
+Updates and support  https://github.com/reuno721/ReturnGak

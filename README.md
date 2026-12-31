@@ -4,7 +4,9 @@
 
 코덱스와 안티그래비티가 답변을 마치면 1분을 기다립니다. 그사이에 해당 앱으로 돌아오면 조용히 넘어갑니다. 다른 일을 계속하고 있으면 화면 오른쪽 아래에 알림을 띄웁니다.
 
-**[Windows 실행 파일 다운로드](https://github.com/reuno721/ReturnGak/releases/latest/download/ReturnGak.exe)** · [릴리스 및 SHA-256](https://github.com/reuno721/ReturnGak/releases/latest) · [사용법](#사용법) · [빌드](#빌드)
+**[복귀각 v1.2.2 다운로드 · Windows ZIP](https://github.com/reuno721/ReturnGak/releases/download/v1.2.2/ReturnGak-v1.2.2-win.zip)** · [릴리스 및 SHA-256](https://github.com/reuno721/ReturnGak/releases/latest) · [사용법](#사용법) · [빌드](#빌드)
+
+**[Download for Windows (ZIP)](https://github.com/reuno721/ReturnGak/releases/download/v1.2.2/ReturnGak-v1.2.2-win.zip)** · Extract the ZIP and run `복귀각.exe`. The interface is in Korean. [Quick Start.txt](docs/Quick%20Start.txt) explains the controls in English.
 
 <p>
   <img src="docs/images/Both.png" width="405" alt="코덱스와 안티그래비티를 함께 감지하는 복귀각 메인 창">
@@ -13,11 +15,11 @@
 
 ## 사용법
 
-1. Windows에서 `ReturnGak.exe`를 원하는 폴더에 저장하고 실행하세요. .NET Framework 4.8이 필요합니다.
+1. ZIP 파일을 우클릭해 **모두 압축 풀기**를 선택하고 `복귀각.exe`를 실행하세요. .NET Framework 4.8이 필요합니다. 압축 파일에는 [처음 사용하기.txt](docs/처음%20사용하기.txt)와 영문 안내서도 들어 있습니다.
 2. **코덱스**, **안티그래비티**, **둘 다** 중 하나를 선택하세요. **알림 미리보기**로 문구와 위치를 확인할 수 있습니다.
 3. 창을 닫으면 트레이에 남습니다. 트레이 아이콘을 클릭하면 다시 열리고, 오른쪽 클릭하면 로그 보기와 종료 메뉴가 나옵니다.
 
-매번 직접 실행하기 번거로우면 **Windows 로그인 시 트레이에서 시작**을 켜세요. 실행 파일을 옮기면 새 위치에서 설정을 껐다가 다시 켜 주세요.
+매번 직접 실행하기 번거로우면 **Windows 로그인 시 트레이에서 시작**을 켜세요. 기존 `ReturnGak.exe`를 교체하거나 실행 파일을 옮겼다면 트레이에서 구버전을 종료하고 새 파일에서 이 설정을 껐다가 다시 켜 주세요.
 
 | 모드 | 동작 |
 | --- | --- |
@@ -68,7 +70,7 @@ Windows에서 .NET SDK 9와 .NET Framework 4.8 Developer Pack을 설치한 뒤 �
 .\build.ps1
 ```
 
-테스트와 아이콘 생성을 거쳐 `dist\복귀각.exe`가 만들어집니다. 실행 중인 파일을 유지하려면 `.\build.ps1 -OutDir build\release`를 사용하세요. GitHub 릴리스에는 같은 파일을 `ReturnGak.exe`라는 이름으로 제공합니다.
+테스트와 아이콘 생성을 거쳐 `dist\복귀각.exe`가 만들어집니다. 실행 중인 파일을 유지하려면 `.\build.ps1 -OutDir build\release`를 사용하세요. 빌드 후 `.\tools\Package.ps1`을 실행하면 EXE와 한국어·영어 안내서만 담은 ZIP을 같은 폴더에 만듭니다. 별도 출력 폴더에 빌드했다면 이 스크립트에도 같은 `-OutDir`을 지정하세요.
 
 - `src/`에 감지, 알림 예약, 트레이 UI, 로그 코드가 있습니다.
 - `tests/`에 자동 테스트와 개발용 신호 점검기가 있습니다.
