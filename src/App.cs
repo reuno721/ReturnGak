@@ -9,10 +9,11 @@ using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Forms=System.Windows.Forms;
+using static ReturnBell.Lang;
 
 [assembly:System.Reflection.AssemblyTitle("복귀각")]
 [assembly:System.Reflection.AssemblyProduct("복귀각")]
-[assembly:System.Reflection.AssemblyVersion("1.2.2.0")]
+[assembly:System.Reflection.AssemblyVersion("1.3.0.0")]
 
 namespace ReturnBell
 {
@@ -100,11 +101,13 @@ namespace ReturnBell
         void Start(bool quiet,bool test)
         {
             Mode initial=Mode.Codex;
+            string language="auto";
             try
             {
                 if(File.Exists(options))
                 {
                     var values=File.ReadAllLines(options);
+                    if(values.Length>2)language=values[2];
                     if(values.Length>0 && values[0]=="Antigravity")initial=Mode.Antigravity;
                     if(values.Length>0 && values[0]=="Both")initial=Mode.Both;
                     if(values.Length>1 && int.TryParse(values[1],out int value)&& Labels.Minutes.Contains(value))minutes=value;
@@ -112,29 +115,11 @@ namespace ReturnBell
             }
             catch(IOException){}
             catch(UnauthorizedAccessException){}
+            Lang.Apply(language);
             log.Ensure();
             idle=Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath)??SystemIcons.Information;
             waiting=Mark(idle);
-            var menu=new Forms.ContextMenuStrip();
-            menu.Items.Add("복귀각 열기",null,(s,e)=>ShowPanel());
-            foreach(var c in channels)
-            {
-                if(c.Source==Mode.Timer)continue;
-                c.OpenItem=new Forms.ToolStripMenuItem(c.Source.Name()+" 열기",null,(s,e)=>Open(c));
-                menu.Items.Add(c.OpenItem);
-            }
-            menu.Items.Add("알림 미리보기",null,(s,e)=>Preview());
-            pause=new Forms.ToolStripMenuItem("30분 쉬기",null,(s,e)=>Toggle());menu.Items.Add(pause);
-            foreach(var c in channels)
-            {
-                var label=c.Source==Mode.Timer?"타이머 종료":c.Source.Name()+" 이번 알림 끄기";
-                c.ClearItem=new Forms.ToolStripMenuItem(label,null,(s,e)=>Clear(c));
-                menu.Items.Add(c.ClearItem);
-            }
-            menu.Items.Add(new Forms.ToolStripSeparator());
-            menu.Items.Add("로그 보기",null,(s,e)=>ShowLog());
-            menu.Items.Add("복귀각 종료",null,(s,e)=>Shutdown());
-            tray=new Forms.NotifyIcon{Icon=idle,ContextMenuStrip=menu,Text="복귀각",Visible=true};
+            tray=new Forms.NotifyIcon{Icon=idle,ContextMenuStrip=CreateMenu(),Text=AppName,Visible=true};
             tray.MouseClick+=(s,e)=>{if(e.Button==Forms.MouseButtons.Left)ShowPanel();};
             SystemEvents.SessionSwitch+=OnSession;
             SystemEvents.PowerModeChanged+=OnPower;
@@ -144,6 +129,72 @@ namespace ReturnBell
             timer.Start();
             if(!quiet) ShowPanel();
             Tick();
+        }
+        Forms.ContextMenuStrip CreateMenu()
+        {
+            var menu=new Forms.ContextMenuStrip();
+            menu.Items.Add(OpenLabel(AppName),null,(s,e)=>ShowPanel());
+            foreach(var c in channels)
+            {
+                if(c.Source==Mode.Timer)continue;
+                c.OpenItem=new Forms.ToolStripMenuItem(OpenLabel(c.Source.Name()),null,(s,e)=>Open(c));
+                menu.Items.Add(c.OpenItem);
+            }
+            menu.Items.Add(PreviewLabel,null,(s,e)=>Preview());
+            pause=new Forms.ToolStripMenuItem(BreakLabel,null,(s,e)=>Toggle());menu.Items.Add(pause);
+            foreach(var c in channels)
+            {
+                var label=c.Source==Mode.Timer?T("타이머 종료","End timer"):
+                    T(c.Source.Name()+" 이번 알림 끄기","Clear "+c.Source.Name()+" alerts");
+                c.ClearItem=new Forms.ToolStripMenuItem(label,null,(s,e)=>Clear(c));
+                menu.Items.Add(c.ClearItem);
+            }
+            menu.Items.Add(new Forms.ToolStripSeparator());
+            menu.Items.Add(T("로그 보기","View log"),null,(s,e)=>ShowLog());
+            var languages=new Forms.ToolStripMenuItem("언어 / Language");
+            foreach(string code in new[]{"auto","ko","en"})
+            {
+                string label=code=="auto"?T("Windows 표시 언어","Windows language"):code=="ko"?"한국어":"English";
+                var item=new Forms.ToolStripMenuItem(label){Checked=Lang.Preference==code};
+                item.Click+=(s,e)=>Dispatcher.BeginInvoke(new Action(()=>SwitchLanguage(code)));
+                languages.DropDownItems.Add(item);
+            }
+            menu.Items.Add(languages);
+            menu.Items.Add(T("복귀각 종료","Exit ReturnGak"),null,(s,e)=>Shutdown());
+            return menu;
+        }
+        void SwitchLanguage(string code)
+        {
+            if(disposing || Lang.Preference==code)return;
+            if(!Save(code))
+            {
+                MessageBox.Show(T("언어 설정을 저장할 수 없어요.","Could not save the language setting."),AppName);
+                return;
+            }
+            Lang.Apply(code);
+            // Recreate only views. All watchers, pending notifications and timers stay in place.
+            var oldMenu=tray.ContextMenuStrip;
+            tray.ContextMenuStrip=CreateMenu();
+            oldMenu.Dispose();
+            if(panel!=null)
+            {
+                bool visible=panel.IsVisible;
+                double left=panel.Left,top=panel.Top;
+                panel.ClosingApp=true;
+                panel.Close();panel=null;
+                if(visible)
+                {
+                    panel=NewPanel();
+                    panel.WindowStartupLocation=WindowStartupLocation.Manual;
+                    panel.Left=left;panel.Top=top;
+                    ShowPanel();
+                }
+            }
+            foreach(var c in channels)
+            {
+                c.Popup?.Close();c.Popup=null;c.Shown=null;
+            }
+            Update();
         }
         void ShowLog()
         {
@@ -156,16 +207,17 @@ namespace ReturnBell
             }
             catch(Exception e) when(e is IOException || e is System.ComponentModel.Win32Exception ||
                 e is UnauthorizedAccessException || e is InvalidOperationException)
-            {MessageBox.Show("로그 파일을 열 수 없어요.\n"+log.FileName,"복귀각");}
+            {MessageBox.Show(T("로그 파일을 열 수 없어요.","Could not open the log.")+"\n"+log.FileName,AppName);}
         }
-        void Save()
+        bool Save(string language=null)
         {
             try{
                 Directory.CreateDirectory(Path.GetDirectoryName(options));
-                File.WriteAllLines(options,new[]{prior.ToString(),minutes.ToString()});
+                File.WriteAllLines(options,new[]{prior.ToString(),minutes.ToString(),language??Lang.Preference});
+                return true;
             }
-            catch(IOException){}
-            catch(UnauthorizedAccessException){}
+            catch(IOException){return false;}
+            catch(UnauthorizedAccessException){return false;}
         }
         void StopCodex()
         {
@@ -203,10 +255,11 @@ namespace ReturnBell
             if(save)Save();
             Update();
         }
+        Dashboard NewPanel()=>new Dashboard(x=>Select(x),x=>{minutes=x;Save();Update();},
+            Preview,Toggle,TimerClick,()=>panel.Hide());
         void ShowPanel()
         {
-            if(panel==null)
-                panel=new Dashboard(x=>Select(x),x=>{minutes=x;Save();Update();},Preview,Toggle,TimerClick,()=>panel.Hide());
+            if(panel==null)panel=NewPanel();
             UpdatePanel(DateTime.UtcNow);panel.Show();panel.Activate();
         }
         void UpdatePanel(DateTime now)
@@ -217,7 +270,7 @@ namespace ReturnBell
         {
             ClearDemo();
             var queue=monitors.Timer;
-            if(queue.Deadline.HasValue || queue.Count>0)queue.Clear("타이머 취소");
+            if(queue.Deadline.HasValue || queue.Count>0)queue.Clear(T("타이머 취소","Timer cancelled"));
             else queue.StartTimer(DateTime.UtcNow,minutes);
             Update();
         }
@@ -240,16 +293,16 @@ namespace ReturnBell
             if(disposing)return;
             DateTime now=DateTime.UtcNow;
             bool paused=monitors.Primary.Paused(now);
-            string label=paused?"다시 켜기":"30분 쉬기";
+            string label=paused?ResumeLabel:BreakLabel;
             if(pause.Text!=label)pause.Text=label;
             bool timed=mode==Mode.Timer;
             pause.Available=!timed;
             int count=monitors.Count;
-            string status=timed?(monitors.Timer.Deadline.HasValue?"타이머 작동 중":"타이머"):paused?"30분 쉬는 중":
-                count>0?"답변 "+count+"건 대기 중":hookError?"연결 확인 필요":
-                feed!=null&&!feed.Watching?"연결 대기":feed?.ReadError==true?"신호 읽기 지연":"감지 중";
-            string text="복귀각 · "+(mode==Mode.Both?"코덱스 + 안티그래비티":mode.Name())+" · "+status;
-            if(text!=statusText){tray.Text=text;statusText=text;}
+            string status=timed?(monitors.Timer.Deadline.HasValue?T("타이머 작동 중","Timer running"):T("타이머","Timer")):paused?T("30분 쉬는 중","Paused for 30 min"):
+                count>0?T("답변 "+count+"건 대기 중",ReplyCount(count)+" waiting"):hookError?T("연결 확인 필요","Check connection"):
+                feed!=null&&!feed.Watching?T("연결 대기","Connecting"):feed?.ReadError==true?T("신호 읽기 지연","Updates delayed"):T("감지 중","Monitoring");
+            string text=AppName+" · "+(mode==Mode.Both?T("코덱스 + 안티그래비티","Codex + Antigravity"):mode.Name())+" · "+status;
+            if(text!=statusText){tray.Text=text.Length<=63?text:text.Substring(0,62)+"…";statusText=text;}
             if((count>0)!=marked){marked=count>0;tray.Icon=marked?waiting:idle;}
             if(panel!=null && panel.IsVisible)UpdatePanel(now);
             bool changed=false;
@@ -326,7 +379,7 @@ namespace ReturnBell
         }
         void Clear(Channel c)
         {
-            c.Queue.Clear(c.Source==Mode.Timer?"트레이에서 타이머 종료":"트레이에서 이번 알림 끄기");
+            c.Queue.Clear(c.Source==Mode.Timer?T("트레이에서 타이머 종료","Timer stopped from tray"):T("트레이에서 이번 알림 끄기","Cleared from tray"));
             if(c.Source==Mode.Timer){Select(prior);return;}
             c.Sample=null;Update();
         }
@@ -335,7 +388,7 @@ namespace ReturnBell
             if(c.Sample!=null)c.Sample=null;
             else if(c.Source==Mode.Timer)
             {
-                c.Queue.Clear(confirmed?"타이머 알림 확인":"타이머 알림 닫기");
+                c.Queue.Clear(confirmed?T("타이머 알림 확인","Timer acknowledged"):T("타이머 알림 닫기","Timer dismissed"));
                 Select(prior);return;
             }
             else c.Queue.Dismiss();
@@ -346,7 +399,8 @@ namespace ReturnBell
             if(c.Sample!=null || c.Source==Mode.Timer){Dismiss(c,true);return;}
             if(Desktop.Open(c.Source))return;
             if(c.Popup!=null && c.Popup.IsVisible)c.Popup.Failed();
-            else MessageBox.Show(c.Source.Name()+" 창을 열 수 없어요. PC 앱이 실행 중인지 확인해 주세요.","복귀각");
+            else MessageBox.Show(T(c.Source.Name()+" 창을 열 수 없어요. PC 앱이 실행 중인지 확인해 주세요.",
+                "Could not open "+c.Source.Name()+". Check that the desktop app is running."),AppName);
         }
         void Toggle()
         {
@@ -375,7 +429,7 @@ namespace ReturnBell
             disposing=true;
             SystemEvents.SessionSwitch-=OnSession;SystemEvents.PowerModeChanged-=OnPower;
             timer.Stop();
-            foreach(var c in channels)c.Queue.Clear("프로그램 종료");
+            foreach(var c in channels)c.Queue.Clear(T("프로그램 종료","App closed"));
             StopCodex();StopAntigravity();
             if(panel!=null) panel.ClosingApp=true;
             if(tray!=null){tray.Visible=false;tray.ContextMenuStrip.Dispose();tray.Dispose();}

@@ -8,6 +8,8 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Automation;
 
+using static ReturnBell.Lang;
+
 namespace ReturnBell
 {
     internal static class Ui
@@ -105,7 +107,7 @@ namespace ReturnBell
                     StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,
                     HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}};
             var row=new StackPanel{Orientation=Orientation.Horizontal};
-            row.Children.Add(icon);row.Children.Add(Text("복귀각",compact?16:21,Ink,true));
+            row.Children.Add(icon);row.Children.Add(Text(AppName,compact?16:21,Ink,true));
             var x=Button("\uE8BB",close);
             x.FontFamily=new FontFamily("Segoe MDL2 Assets");x.FontSize=13;
             x.Width=32;x.MinHeight=32;x.Padding=new Thickness(2);x.Background=Brushes.Transparent;
@@ -119,7 +121,7 @@ namespace ReturnBell
         {
             w.Width=width;w.SizeToContent=SizeToContent.Height;w.ResizeMode=ResizeMode.NoResize;
             w.WindowStyle=WindowStyle.None;w.AllowsTransparency=true;w.Background=Brushes.Transparent;
-            w.FontFamily=new FontFamily("Pretendard, Malgun Gothic");w.Foreground=Ink;w.UseLayoutRounding=true;
+            w.FontFamily=new FontFamily(T("Pretendard, Malgun Gothic","Segoe UI"));w.Foreground=Ink;w.UseLayoutRounding=true;
             TextOptions.SetTextFormattingMode(w,TextFormattingMode.Display);
             var stack=new StackPanel();
             w.Content=new Border{BorderThickness=new Thickness(1),BorderBrush=Border,CornerRadius=new CornerRadius(18),
@@ -134,7 +136,7 @@ namespace ReturnBell
         Nudge below;
         internal Nudge(Notice n,Mode mode,int minutes,Action open,Action later,Action dismiss,Action<Round> step=null)
         {
-            Title="복귀각 알림";ShowActivated=false;ShowInTaskbar=false;Topmost=true;
+            Title=T("복귀각 알림","ReturnGak alert");ShowActivated=false;ShowInTaskbar=false;Topmost=true;
             WindowStartupLocation=WindowStartupLocation.Manual;
             SourceInitialized+=(s,e)=>Desktop.Passive(this);
             var root=Ui.Frame(this,390,18);
@@ -142,40 +144,40 @@ namespace ReturnBell
             switch(n.Round)
             {
                 case Round.Three:
-                    tag="3분 경과";title="이제 저도 좀 봐주시죠?";
-                    body=name+"에서 답변이 온 지 3분 됐어요.";break;
+                    tag=T("3분 경과","3 min");title=T("이제 저도 좀 봐주시죠?","Got a second for me?");
+                    body=T(name+"에서 답변이 온 지 3분 됐어요.",name+" replied three minutes ago.");break;
                 case Round.Five:
-                    tag="5분 경과";title="영상은 재밌으신가 봐요?";
-                    body=name+"에서 벌써 5분째 기다리고 있어요.";break;
+                    tag=T("5분 경과","5 min");title=T("영상은 재밌으신가 봐요?","Good video, huh?");
+                    body=T(name+"에서 벌써 5분째 기다리고 있어요.",name+" has been waiting for five minutes.");break;
                 case Round.Last:
-                    tag="마지막 알림";title="저희 오늘 같이 일하는 거 맞죠?";
-                    body=name+" 답변이 온 지 10분이나 됐어요.";break;
+                    tag=T("마지막 알림","Last call");title=T("저희 오늘 같이 일하는 거 맞죠?","Still working together today?");
+                    body=T(name+" 답변이 온 지 10분이나 됐어요.",name+" replied ten minutes ago.");break;
                 case Round.Timer:
-                    tag="타이머";title="이제 일하러 가실까요?";
-                    body=minutes+"분만 쉬신다고 하셨어요. 제가 기억합니다.";break;
+                    tag=T("타이머","Timer");title=T("이제 일하러 가실까요?","Ready to get back to work?");
+                    body=T(minutes+"분만 쉬신다고 하셨어요. 제가 기억합니다.","You said "+minutes+" minutes. I was counting.");break;
                 case Round.Snooze:
-                    tag="다시 알림 "+n.Snoozes+"/2";
-                    title=n.Snoozes==2?"저도 이제 양보는 끝이에요.":"약속하신 2분이 지났어요.";
-                    body=n.Snoozes==2?"이번에는 정말 일하러 가시죠.":"딱 2분만 더라고 하셨는데요.";break;
+                    tag=T("다시 알림 ","Snooze ")+n.Snoozes+"/2";
+                    title=n.Snoozes==2?T("저도 이제 양보는 끝이에요.","That's the last snooze."):T("약속하신 2분이 지났어요.","Your two minutes are up.");
+                    body=n.Snoozes==2?T("이번에는 정말 일하러 가시죠.","Back to work for real this time?"):T("딱 2분만 더라고 하셨는데요.","You did say just two more minutes.");break;
                 default:
-                    tag="첫 알림";title=name+" 답변 왔어요.";
-                    body="다음 영상 누르시기 전에 잠깐만요.";break;
+                    tag=T("첫 알림","First alert");title=T(name+" 답변 왔어요.",name+" just replied.");
+                    body=T("다음 영상 누르시기 전에 잠깐만요.","Before you hit play on the next one…");break;
             }
-            if(step!=null)tag="알림 미리보기";
-            else if(n.Threads.Length>1)tag+="  ·  "+n.Threads.Length+"건";
+            if(step!=null)tag=PreviewLabel;
+            else if(n.Threads.Length>1)tag+="  ·  "+ReplyCount(n.Threads.Length);
             if(mode!=Mode.Timer)tag=name+"  ·  "+tag;
-            root.Children.Add(Ui.Heading(dismiss,step==null?"이번 알림 종료":"미리보기 닫기",Ui.Text(tag,12,Ui.Lilac,true),true));
+            root.Children.Add(Ui.Heading(dismiss,step==null?T("이번 알림 종료","Dismiss alert"):T("미리보기 닫기","Close preview"),Ui.Text(tag,12,Ui.Lilac,true),true));
             if(step!=null && mode!=Mode.Timer && n.Round!=Round.Snooze)
-                root.Children.Add(Ui.Choices(Labels.Alerts.Select(x=>x+"분").ToArray(),(int)n.Round,i=>step((Round)i),false));
+                root.Children.Add(Ui.Choices(Labels.Alerts.Select(MinutesText).ToArray(),(int)n.Round,i=>step((Round)i),false));
             var main=Ui.Text(title,19,Ui.Ink,true);
             main.Margin=new Thickness(0,16,0,5);root.Children.Add(main);
             caption=Ui.Text(body,14,Ui.Muted);root.Children.Add(caption);
-            var go=Ui.Button("네, 이제 일할게요 ㅜ",open,true);
-            go.ToolTip=step!=null?"미리보기 닫기":mode==Mode.Timer?"타이머 종료":name+" 열기";
+            var go=Ui.Button(T("네, 이제 일할게요 ㅜ","OK, back to work"),open,true);
+            go.ToolTip=step!=null?T("미리보기 닫기","Close preview"):mode==Mode.Timer?T("타이머 종료","End timer"):OpenLabel(name);
             FrameworkElement buttons=go;
             if(n.Snoozes<2)
             {
-                var snooze=Ui.Button(n.Snoozes==0?"2분만 더요":"진짜 2분만 더요",later);
+                var snooze=Ui.Button(n.Snoozes==0?T("2분만 더요","2 more min"):T("진짜 2분만 더요","Just 2 more"),later);
                 snooze.MinWidth=132;snooze.Margin=new Thickness(9,0,0,0);
                 buttons=Ui.Pair(go,snooze);
             }
@@ -203,7 +205,7 @@ namespace ReturnBell
             Left=Math.Max(box.Left,x);Top=Math.Max(box.Top,y);
         }
         internal void Failed()
-        {caption.Foreground=Ui.Peach;caption.Text="창으로 이동할 수 없어요. 직접 열어 주세요.";}
+        {caption.Foreground=Ui.Peach;caption.Text=T("창으로 이동할 수 없어요. 직접 열어 주세요.","Please switch to the app manually.");}
     }
 
     internal sealed class Dashboard : Window
@@ -222,9 +224,9 @@ namespace ReturnBell
         internal Dashboard(Action<Mode> choose,Action<int> duration,Action preview,Action toggle,
                            Action timer,Action hide)
         {
-            Title="복귀각";WindowStartupLocation=WindowStartupLocation.CenterScreen;
+            Title=AppName;WindowStartupLocation=WindowStartupLocation.CenterScreen;
             var root=Ui.Frame(this,428,22);
-            var header=Ui.Heading(hide,"트레이에 숨기기",tag,false);
+            var header=Ui.Heading(hide,T("트레이에 숨기기","Hide to tray"),tag,false);
             header.MouseLeftButtonDown+=(s,e)=>{if(e.LeftButton==MouseButtonState.Pressed) DragMove();};
             root.Children.Add(header);
             modes=Ui.Choices(new[]{Mode.Codex.Name(),Mode.Antigravity.Name(),Mode.Both.Name(),Mode.Timer.Name()},0,i=>choose((Mode)i),true);
@@ -234,26 +236,26 @@ namespace ReturnBell
             var plan=Ui.Pair(firstLabel,firstValue);
             plan.Margin=new Thickness(0,0,0,10);ai.Children.Add(plan);
             ai.Children.Add(Ui.Pair(secondLabel,secondValue));
-            times=Ui.Choices(Labels.Minutes.Select(x=>x+"분").ToArray(),1,i=>duration(Labels.Minutes[i]),false);
+            times=Ui.Choices(Labels.Minutes.Select(MinutesText).ToArray(),1,i=>duration(Labels.Minutes[i]),false);
             times.Margin=new Thickness(-3,0,-3,0); times.VerticalAlignment=VerticalAlignment.Center;
-            clock=Ui.Pair(Ui.Text("남은 시간",14,Ui.Muted),digits);
+            clock=Ui.Pair(Ui.Text(T("남은 시간","Time left"),14,Ui.Muted),digits);
             var cell=new Grid();
             cell.Children.Add(ai);cell.Children.Add(times);cell.Children.Add(clock);
             root.Children.Add(new Border{Height=79,Background=Ui.Paint("#2c2d39"),CornerRadius=new CornerRadius(12),
                 Padding=new Thickness(15,10,15,10),Margin=new Thickness(0,16,0,15),Child=cell});
             root.Children.Add(notes);
-            login=new CheckBox{Foreground=Ui.Ink,FontSize=13,Content="Windows 로그인 시 트레이에서 시작",
+            login=new CheckBox{Foreground=Ui.Ink,FontSize=13,Content=T("Windows 로그인 시 트레이에서 시작","Start in the tray when I sign in to Windows"),
                 VerticalContentAlignment=VerticalAlignment.Center,Padding=new Thickness(5,0,0,0),
                 Margin=new Thickness(0,14,0,18)};
             try {login.IsChecked=Desktop.AutoStart();} catch {login.IsEnabled=false;}
             login.Click+=(s,e)=>{
                 try {Desktop.AutoStart(login.IsChecked==true);}
-                catch {login.IsChecked=!login.IsChecked;MessageBox.Show(this,"시작 프로그램 설정을 변경할 수 없습니다.","복귀각");}
+                catch {login.IsChecked=!login.IsChecked;MessageBox.Show(this,T("시작 프로그램 설정을 변경할 수 없습니다.","Could not update the startup setting."),AppName);}
             };
             root.Children.Add(login);
-            secondary=Ui.Button("30분 쉬기",()=>{if(current==Mode.Timer)preview();else toggle();});
+            secondary=Ui.Button(BreakLabel,()=>{if(current==Mode.Timer)preview();else toggle();});
             secondary.Margin=new Thickness(0,0,5,0);
-            primary=Ui.Button("알림 미리보기",()=>{if(current==Mode.Timer)timer();else preview();},true);
+            primary=Ui.Button(PreviewLabel,()=>{if(current==Mode.Timer)timer();else preview();},true);
             primary.Margin=new Thickness(5,0,0,0);
             root.Children.Add(Ui.Pair(secondary,primary,true));
             KeyDown+=(s,e)=>{if(e.Key==Key.Escape)hide();};
@@ -280,38 +282,55 @@ namespace ReturnBell
                 double seconds=Math.Ceiling(((q.Deadline??q.ManualDue??now)-now).TotalSeconds);
                 digits.Text=TimeSpan.FromSeconds(Math.Max(0,seconds)).ToString(@"mm\:ss");
             }
-            tag.Text=timed?(active?"●  타이머 작동 중":"타이머"):
-                paused?"잠시 멈춤":partial?"한 앱만 감지 중":!connected?"연결 대기":
-                hookError?"연결 확인 필요":readError?"읽기 지연":"●  감지 중";
+            tag.Text=timed?(active?T("●  타이머 작동 중","●  Timer running"):T("타이머","Timer")):
+                paused?T("잠시 멈춤","Paused"):partial?T("한 앱만 감지 중","One app active"):
+                !connected?T("연결 대기","Connecting"):
+                hookError?T("연결 확인 필요","Check connection"):
+                readError?T("읽기 지연","Delayed"):T("●  감지 중","●  Monitoring");
             tag.Foreground=timed||(!paused&&connected&&!error)?Ui.Mint:Ui.Peach;
-            heading.Text=timed?(active?(q.Count>0?"이제 일하러 가실까요?":"편하게 쉬다 오세요."):"몇 분 뒤에 불러드릴까요?"):
-                paused?"알림을 잠시 쉬고 있어요":
-                watches.Count>0?"확인할 답변이 "+watches.Count+"건 있어요":
-                partial?(codexReady?"코덱스":"안티그래비티")+" 답변을 기다려요":
-                !connected?(both?"두 앱의 연결을 기다려요":mode.Name()+" 연결 대기"):
-                both?"두 앱의 답변을 기다려요":mode.Name()+" 답변을 기다려요";
-            hint.Text=timed?"시간이 되면 바로 알려드릴게요.":paused?q.Next(now):
-                both && watches.Count>0?"코덱스 "+watches.Codex.Count+"건   ·   안티그래비티 "+watches.Antigravity.Count+"건":
-                hookError?"안티그래비티 연결 설정을 확인해 주세요.":
-                !connected?"코덱스 PC 앱에서 대화를 시작해 주세요.":
-                both?"코덱스와 안티그래비티를 함께 감지해요.":q.Next(now);
+            var target=partial?(codexReady?Mode.Codex:Mode.Antigravity).Name():mode.Name();
+            if(timed)
+            {
+                heading.Text=!active?T("몇 분 뒤에 불러드릴까요?","How long is your break?"):
+                    q.Count>0?T("이제 일하러 가실까요?","Ready to get back to work?"):
+                    T("편하게 쉬다 오세요.","Enjoy your break.");
+                hint.Text=T("시간이 되면 바로 알려드릴게요.","We'll let you know when time is up.");
+                notes.Text=prior==Mode.Both?T("복귀하면 두 앱을 다시 감지해요.","Both apps resume when you return."):
+                    T("복귀하면 "+prior.Name()+" 감지를 다시 켜요.",prior.Name()+" monitoring resumes when you return.");
+            }
+            else
+            {
+                if(paused)heading.Text=T("알림을 잠시 쉬고 있어요","Alerts are paused");
+                else if(watches.Count>0)heading.Text=T("확인할 답변이 "+ReplyCount(watches.Count)+" 있어요",ReplyCount(watches.Count)+" waiting");
+                else if(!connected && !partial)heading.Text=both?T("두 앱의 연결을 기다려요","Connecting to both apps"):
+                    T(target+" 연결 대기","Connecting to "+target);
+                else if(both && !partial)heading.Text=T("두 앱의 답변을 기다려요","Waiting for replies");
+                else heading.Text=T(target+" 답변을 기다려요","Waiting for "+target);
+                hint.Text=paused?q.Next(now):
+                    both && watches.Count>0?Mode.Codex.Name()+" "+watches.Codex.Count+T("건","")+"   ·   "+
+                        Mode.Antigravity.Name()+" "+watches.Antigravity.Count+T("건",""):
+                    hookError?T("안티그래비티 연결 설정을 확인해 주세요.","Check your Antigravity hook settings."):
+                    !connected?T("코덱스 PC 앱에서 대화를 시작해 주세요.","Start a chat in the Codex desktop app."):
+                    both?T("코덱스와 안티그래비티를 함께 감지해요.","Monitoring Codex and Antigravity together."):q.Next(now);
+                notes.Text=both?T("한 앱을 3초간 보면 그 앱의 알림만 멈춰요.","Stay in an app for 3s to clear only its alerts."):
+                    T(mode.Name()+" 창에 3초 머물면 알림이 멈춰요.","Stay in "+mode.Name()+" for 3s to clear its alerts.");
+            }
             bool details=both && !paused && (watches.Count>0 || !connected || error);
-            firstLabel.Text=details?"코덱스":"답변 후 알림";
-            secondLabel.Text=details?"안티그래비티":"다시 알림";
-            firstValue.Text=details?State(watches.Codex,now,codexReady,readError):"1 · 3 · 5 · 10분";
-            secondValue.Text=details?State(watches.Antigravity,now,agReady,hookError):"2분씩 최대 2회";
+            firstLabel.Text=details?Mode.Codex.Name():T("답변 후 알림","Alerts after a reply");
+            secondLabel.Text=details?Mode.Antigravity.Name():T("다시 알림","Snooze");
+            firstValue.Text=details?State(watches.Codex,now,codexReady,readError):T("1 · 3 · 5 · 10분","1 · 3 · 5 · 10 min");
+            secondValue.Text=details?State(watches.Antigravity,now,agReady,hookError):T("2분씩 최대 2회","2 min, up to twice");
             firstValue.Foreground=details && (!codexReady||readError)?Ui.Peach:Ui.Ink;
             secondValue.Foreground=details && (!agReady||hookError)?Ui.Peach:Ui.Ink;
-            notes.Text=timed?(prior==Mode.Both?"복귀하면 두 앱을 다시 감지해요.":"복귀하면 "+prior.Name()+" 감지를 다시 켜요."):
-                both?"한 앱을 3초간 보면 그 앱의 알림만 멈춰요.":mode.Name()+" 창에 3초 머물면 알림이 멈춰요.";
-            secondary.Content=timed?"알림 미리보기":paused?"다시 켜기":"30분 쉬기";
-            primary.Content=timed?(active?"타이머 취소":minutes+"분 타이머 시작"):"알림 미리보기";
+            secondary.Content=timed?PreviewLabel:paused?ResumeLabel:BreakLabel;
+            primary.Content=timed?(active?T("타이머 취소","Cancel timer"):
+                T(minutes+"분 타이머 시작","Start "+minutes+" min timer")):PreviewLabel;
         }
         static string State(Reminder q,DateTime now,bool ready,bool error)
         {
             if(q.Count>0)return q.Next(now);
-            if(!ready)return "연결 확인 필요";
-            return error?"신호 읽기 지연":"답변 대기 중";
+            if(!ready)return T("연결 확인 필요","Check connection");
+            return error?T("신호 읽기 지연","Updates delayed"):T("답변 대기 중","Waiting for a reply");
         }
     }
 }

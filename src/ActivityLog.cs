@@ -3,6 +3,8 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 
+using static ReturnBell.Lang;
+
 namespace ReturnBell
 {
     // Called only for transitions on the dispatcher thread. Keep the current and one previous file.
@@ -51,10 +53,11 @@ namespace ReturnBell
             // Previews have no threads. A restored popup is still the same notice.
             if(notice.Threads.Length==0 || notice.Logged)return;
             notice.Logged=true;
-            string stage=notice.Round==Round.Timer?"타이머 종료":
-                notice.Round==Round.Snooze?"다시 알림 "+notice.Snoozes+"회차":
-                ((int)notice.Round+1)+"차 알림 ("+Labels.Alerts[(int)notice.Round]+"분)";
-            Write(source,stage+" 표시");
+            int n=(int)notice.Round;
+            string stage=notice.Round==Round.Timer?T("타이머 종료","Timer ended"):
+                notice.Round==Round.Snooze?T("다시 알림 "+notice.Snoozes+"회차","Snoozed alert "+notice.Snoozes+"/2"):
+                T((n+1)+"차 알림","Alert "+(n+1))+" ("+MinutesText(Labels.Alerts[n])+")";
+            Write(source,stage+T(" 표시"," shown"));
         }
     }
 }

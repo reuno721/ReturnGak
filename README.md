@@ -1,17 +1,23 @@
 # 복귀각 · ReturnGak
 
+한국어 · [English](#english)
+
 **AI 답변을 기다리다 다음 영상까지 눌러 버렸을 때, 돌아올 시간을 알려주는 Windows 트레이 앱입니다.**
 
 코덱스와 안티그래비티가 답변을 마치면 1분을 기다립니다. 그사이에 해당 앱으로 돌아오면 조용히 넘어갑니다. 다른 일을 계속하고 있으면 화면 오른쪽 아래에 알림을 띄웁니다.
 
-**[복귀각 v1.2.2 다운로드 · Windows ZIP](https://github.com/reuno721/ReturnGak/releases/download/v1.2.2/ReturnGak-v1.2.2-win.zip)** · [릴리스 및 SHA-256](https://github.com/reuno721/ReturnGak/releases/latest) · [사용법](#사용법) · [빌드](#빌드)
+**[복귀각 v1.3.0 다운로드 · Windows ZIP](https://github.com/reuno721/ReturnGak/releases/download/v1.3.0/ReturnGak-v1.3.0-win.zip)** · [릴리스 및 SHA-256](https://github.com/reuno721/ReturnGak/releases/latest) · [사용법](#사용법) · [빌드](#빌드)
 
-**[Download for Windows (ZIP)](https://github.com/reuno721/ReturnGak/releases/download/v1.2.2/ReturnGak-v1.2.2-win.zip)** · Extract the ZIP and run `복귀각.exe`. The interface is in Korean. [Quick Start.txt](docs/Quick%20Start.txt) explains the controls in English.
+**[Download for Windows (ZIP)](https://github.com/reuno721/ReturnGak/releases/download/v1.3.0/ReturnGak-v1.3.0-win.zip)** · [Quick Start.txt](docs/Quick%20Start.txt)
 
 <p>
   <img src="docs/images/Both.png" width="405" alt="코덱스와 안티그래비티를 함께 감지하는 복귀각 메인 창">
   <img src="docs/images/Notice-Five.png" width="354" alt="5분이 지난 뒤 화면에 나타나는 복귀 알림">
 </p>
+
+## 표시 언어
+
+기본값은 **Windows 표시 언어**입니다. 실행 시 Windows 표시 언어가 한국어이면 한국어로, 그 외에는 영어로 시작합니다. 트레이 아이콘을 오른쪽 클릭한 뒤 **언어 / Language**에서 `Windows 표시 언어`, `한국어`, `English`를 선택할 수 있습니다. 변경 즉시 적용되며 대기 알림과 타이머가 유지됩니다.
 
 ## 사용법
 
@@ -44,7 +50,7 @@
 | --- | --- |
 | Codex | `%CODEX_HOME%\sessions` 또는 기본 경로 `%USERPROFILE%\.codex\sessions`에서 새 이벤트를 읽습니다. 기존 코덱스 설정과 자체 알림은 그대로 둡니다. |
 | Antigravity | `%USERPROFILE%\.gemini\config\hooks.json`에 `returnbell-desktop`이라는 [Stop 훅](https://antigravity.google/docs/hooks/)을 등록합니다. 안티그래비티 감지를 끄거나 복귀각을 정상 종료하면 자체 항목을 제거합니다. |
-| 설정 | `%LOCALAPPDATA%\ReturnBell\options.txt`에 마지막 AI 모드와 타이머 시간을 저장합니다. |
+| 설정 | `%LOCALAPPDATA%\ReturnBell\options.txt`에 표시 언어, 마지막 AI 모드와 타이머 시간을 저장합니다. |
 | 로그 | `%LOCALAPPDATA%\ReturnBell\activity.log`에 현지 시각, 앱 이름, 감지·알림·해제 사유를 기록합니다. 대화·작업 ID와 창 제목은 기록하지 않습니다. 약 256 KiB마다 이전 파일 한 개만 남깁니다. |
 
 트레이 아이콘을 오른쪽 클릭하고 **로그 보기**를 누르면 아래와 같은 기록을 볼 수 있습니다.
@@ -61,6 +67,23 @@
 - 답변이 끝났는지를 감지합니다. 작업의 성공 여부나 특정 답변을 읽었는지는 판단할 수 없습니다.
 - AI 앱의 이벤트 형식이나 훅 권한이 달라지면 감지가 제한될 수 있습니다. 전용 전체 화면이나 Windows의 창 전환 제한도 영향을 줄 수 있습니다.
 - 프로그램을 제거할 때는 자동 시작을 끄고 트레이에서 **복귀각 종료**를 선택한 뒤 실행 파일을 삭제하세요. 설정과 로그까지 지우려면 `%LOCALAPPDATA%\ReturnBell` 폴더를 확인하세요.
+
+## English
+
+**[Download ReturnGak 1.3.0 for Windows (ZIP)](https://github.com/reuno721/ReturnGak/releases/download/v1.3.0/ReturnGak-v1.3.0-win.zip)** · [Quick start](docs/Quick%20Start.txt)
+
+Extract the ZIP and run **복귀각.exe**. Requires Windows and .NET Framework 4.8. No installation is needed.
+
+ReturnGak uses Korean if your Windows display language is Korean and English otherwise. Right-click the tray icon and choose **언어 / Language** to switch instantly or follow Windows again. Pending alerts and timers stay active.
+
+<p>
+  <img src="docs/images/EN-Both.png" width="405" alt="ReturnGak monitoring both Codex and Antigravity">
+  <img src="docs/images/EN-Notice-First.png" width="354" alt="An Antigravity reminder with return and snooze buttons">
+</p>
+
+Select **Both** to monitor Codex and Antigravity independently. Alerts appear after 1, 3, 5 and 10 minutes. Keeping either app active for three seconds clears its alerts across all chats. **Timer** pauses monitoring for a timed break.
+
+Codex mode reads local session events. Antigravity mode adds a Stop hook to your user configuration and removes it when you disable that mode or quit normally. Settings and activity logs stay on your PC. See the [English guide](docs/Quick%20Start.txt) for file paths, updates and removal.
 
 ## 빌드
 

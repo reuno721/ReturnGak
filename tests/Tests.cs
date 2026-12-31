@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -60,6 +61,17 @@ namespace ReturnBell
                     output.Contains("새 작업 시작") && output.Contains("작업 취소") &&
                     output.Contains("감지 모드 변경"),"log release reasons");
                 Check(!output.Contains(chat.ToString()) && !output.Contains(turn.ToString()),"no conversation IDs");
+                Lang.Apply("en");
+                var english=new Monitors(log);
+                english.Select(Mode.Both);
+                english.Antigravity.Accept(reply,t);
+                english.Tick(At(60),null);
+                log.Shown(Mode.Antigravity,english.Antigravity.Visible);
+                english.Tick(At(61),Mode.Antigravity);english.Tick(At(64),Mode.Antigravity);
+                string tail=File.ReadAllText(log.FileName).Substring(output.Length);
+                Check(tail.Contains("[Antigravity] Reply received") && tail.Contains("Alert 1 (1 min) shown") &&
+                    tail.Contains("Back in the app") && !tail.Any(ch=>ch>='가' && ch<='힣'),"English log");
+                Lang.Apply("ko");
                 using(var locked=File.Open(log.FileName,FileMode.Open,FileAccess.Read,FileShare.None))
                     m.Codex.Accept(new Signal(chat,Guid.NewGuid(),At(190),SignalKind.Complete),At(190));
                 Check(m.Codex.Count==1,"locked log does not block reminders");
@@ -265,6 +277,14 @@ namespace ReturnBell
             png.Frames.Add(BitmapFrame.Create(b));
             using(var f=File.Create("build/"+name+".png")) png.Save(f);
             Check(panel.ActualHeight>130 && panel.ActualHeight<510,"layout "+name);
+            if(Lang.English)Check(!HasKorean(panel),"English UI "+name);
+        }
+        static bool HasKorean(DependencyObject view)
+        {
+            if(view is System.Windows.Controls.TextBlock text && text.Text.Any(ch=>ch>='가' && ch<='힣'))return true;
+            for(int i=0;i<VisualTreeHelper.GetChildrenCount(view);i++)
+                if(HasKorean(VisualTreeHelper.GetChild(view,i)))return true;
+            return false;
         }
         static void TestStack()
         {
@@ -287,37 +307,85 @@ namespace ReturnBell
             }
             finally {later.Close();first.Close();}
         }
+        static void TestLanguages()
+        {
+            var oldUi=CultureInfo.CurrentUICulture;
+            var oldFormat=CultureInfo.CurrentCulture;
+            try
+            {
+                foreach(var locale in new[]{"ko-KR","en-US","ja-JP","fr-FR"})
+                {
+                    bool korean=locale=="ko-KR";
+                    CultureInfo.CurrentUICulture=CultureInfo.GetCultureInfo(locale);
+                    CultureInfo.CurrentCulture=CultureInfo.GetCultureInfo(korean?"en-US":"ko-KR");
+                    foreach(string pref in new[]{null,"","auto","invalid","ko","en"})
+                    {
+                        Lang.Apply(pref);
+                        bool useKorean=pref=="ko" || (pref!="en" && korean);
+                        Check(Lang.AppName==(useKorean?"복귀각":"ReturnGak") && Mode.Both.Name()==(useKorean?"둘 다":"Both"),
+                            locale+" with "+pref);
+                    }
+                }
+            }
+            finally {CultureInfo.CurrentUICulture=oldUi;CultureInfo.CurrentCulture=oldFormat;}
+            var active=Both();
+            var timer=new Reminder(Mode.Timer);
+            timer.StartTimer(t,10);
+            Lang.Apply("en");
+            active.Tick(At(60),null);
+            Check(active.Codex.Next(At(60))=="Alert on screen" && active.Count==2,"English pending alerts");
+            Lang.Apply("ko");
+            Check(timer.Deadline==At(600) && active.Count==2 && active.Codex.Next(At(61)).Contains("알림"),"language keeps deadlines");
+        }
+        static void TestUi(string code)
+        {
+            Lang.Apply(code);
+            string prefix=Lang.English?"EN-":"";
+            Action noop=()=>{};
+            var panel=new Dashboard(x=>{},x=>{},noop,noop,noop,noop);
+            var check=new Monitors();double height=0;
+            foreach(var mode in new[]{Mode.Codex,Mode.Antigravity,Mode.Both,Mode.Timer,Mode.Timer})
+            {
+                check.Select(mode);
+                var state=mode.ToString();
+                if(mode==Mode.Timer && height<0){check.Timer.StartTimer(t,10);state="Counting";}
+                panel.Refresh(check,t,Mode.Both,10,true,true,false,false);
+                Preview(panel,prefix+state);
+                var h=((FrameworkElement)panel.Content).ActualHeight;
+                if(height!=0)Check(h==Math.Abs(height),"equal height: "+state);
+                height=mode==Mode.Timer?-h:h;
+            }
+            var pair=Both();
+            panel.Refresh(pair,At(7),Mode.Both,10,true,true,false,false);
+            Preview(panel,prefix+"BothWaiting");
+            Check(((FrameworkElement)panel.Content).ActualHeight==Math.Abs(height),"equal height with two pending");
+            panel.Refresh(pair,At(7),Mode.Both,10,true,false,false,true);
+            Preview(panel,"BothPartial");
+            Check(((FrameworkElement)panel.Content).ActualHeight==Math.Abs(height),"equal height with one provider");
+            Console.WriteLine("Dashboard height "+Math.Abs(height));
+            foreach(var round in new[]{Round.First,Round.Three,Round.Five,Round.Last,Round.Snooze,Round.Timer})
+                Preview(new Nudge(new Notice(round,new[]{chat},t,round==Round.Snooze?2:0),Mode.Antigravity,10,noop,noop,noop),prefix+"Notice-"+round.ToString());
+            if(Lang.English)
+            {
+                Preview(new Nudge(new Notice(Round.First,Array.Empty<Guid>(),t),Mode.Antigravity,10,noop,noop,noop,x=>{}),prefix+"Preview");
+                pair.Pause(t,true);
+                panel.Refresh(pair,At(1),Mode.Both,10,true,true,false,false);
+                Preview(panel,prefix+"Paused");
+                Check(((FrameworkElement)panel.Content).ActualHeight==Math.Abs(height),"equal height while paused");
+            }
+            TestStack();
+        }
         [STAThread] static int Main()
         {
             try
             {
+                TestLanguages();
+                Lang.Apply("ko");
                 TestTime();TestBoth();TestReader();TestActivityLog();
                 var app=new Application {ShutdownMode=ShutdownMode.OnExplicitShutdown};
-                Action noop=()=>{};
-                var panel=new Dashboard(x=>{},x=>{},noop,noop,noop,noop);
-                var check=new Monitors();double height=0;
-                foreach(var mode in new[]{Mode.Codex,Mode.Antigravity,Mode.Both,Mode.Timer,Mode.Timer})
-                {
-                    check.Select(mode);
-                    var state=mode.ToString();
-                    if(mode==Mode.Timer && height<0){check.Timer.StartTimer(t,10);state="Counting";}
-                    panel.Refresh(check,t,Mode.Both,10,true,true,false,false);
-                    Preview(panel,state);
-                    var h=((FrameworkElement)panel.Content).ActualHeight;
-                    if(height!=0)Check(h==Math.Abs(height),"equal height: "+state);
-                    height=mode==Mode.Timer?-h:h;
-                }
-                var pair=Both();
-                panel.Refresh(pair,At(7),Mode.Both,10,true,true,false,false);
-                Preview(panel,"BothWaiting");
-                Check(((FrameworkElement)panel.Content).ActualHeight==Math.Abs(height),"equal height with two pending");
-                panel.Refresh(pair,At(7),Mode.Both,10,true,false,false,true);
-                Preview(panel,"BothPartial");
-                Check(((FrameworkElement)panel.Content).ActualHeight==Math.Abs(height),"equal height with one provider");
-                Console.WriteLine("Dashboard height "+Math.Abs(height));
-                foreach(var round in new[]{Round.First,Round.Three,Round.Five,Round.Last,Round.Snooze,Round.Timer})
-                    Preview(new Nudge(new Notice(round,new[]{chat},t,round==Round.Snooze?2:0),Mode.Antigravity,10,noop,noop,noop),"Notice-"+round.ToString());
-                TestStack();
+                TestUi("ko");
+                TestUi("en");
+                Lang.Apply("auto");
                 Console.WriteLine("Desktop windows Codex="+(Desktop.Target()!=IntPtr.Zero)+", AG="+(Desktop.Target(Mode.Antigravity)!=IntPtr.Zero));
                 Console.WriteLine("Passed {0} checks",cases);
                 app.Shutdown();

@@ -3,13 +3,15 @@ using System.Collections.Generic;
 using System.Collections.Concurrent;
 using System.Linq;
 
+using static ReturnBell.Lang;
+
 namespace ReturnBell
 {
     internal enum Mode { Codex, Antigravity, Both, Timer }
     internal enum Round { First, Three, Five, Last, Snooze, Timer }
     internal static class Labels
     {
-        internal static string Name(this Mode mode)=>mode==Mode.Codex?"코덱스":mode==Mode.Antigravity?"안티그래비티":mode==Mode.Both?"둘 다":"기타 업무";
+        internal static string Name(this Mode mode)=>mode==Mode.Codex?T("코덱스","Codex"):mode==Mode.Antigravity?T("안티그래비티","Antigravity"):mode==Mode.Both?T("둘 다","Both"):T("기타 업무","Timer");
         internal static bool Includes(this Mode mode,Mode source)=>mode==source ||
             (mode==Mode.Both && (source==Mode.Codex || source==Mode.Antigravity));
         internal static readonly int[] Minutes={5,10,15,30};
@@ -89,7 +91,7 @@ namespace ReturnBell
         void Record(string message)=>log?.Write(source,message);
         void Released(string reason,int count=1)
         {
-            Record("예약 해제 · "+reason+(count>1?" ("+count+"건)":""));
+            Record(T("예약 해제 · ","Cleared · ")+reason+(count>1?" ("+ReplyCount(count)+")":""));
         }
         sealed class Job
         {
@@ -114,22 +116,22 @@ namespace ReturnBell
         internal void StartTimer(DateTime now,int minutes)
         {
             if(!Labels.Minutes.Contains(minutes))throw new ArgumentOutOfRangeException(nameof(minutes));
-            Pause(now,false);Clear("타이머 재시작");
+            Pause(now,false);Clear(T("타이머 재시작","Timer restarted"));
             Deadline=now.AddMinutes(minutes);
-            Record("타이머 시작 · "+minutes+"분");
+            Record(T("타이머 시작 · ","Timer started · ")+MinutesText(minutes));
         }
         internal void Pause(DateTime now,bool value)
         {
             PausedUntil=value?now.AddMinutes(30):DateTime.MinValue;
-            if(value) Clear("30분 쉬기");
+            if(value) Clear(BreakLabel);
         }
-        internal void Clear(string reason="직접 취소")
+        internal void Clear(string reason=null)
         {
-            if(Count>0 || Deadline.HasValue)Released(reason,Count);
+            if(Count>0 || Deadline.HasValue)Released(reason??T("직접 취소","Cancelled manually"),Count);
             waiting.Clear();Visible=null;focusedSince=null;Deadline=null;
         }
         internal void Reset(bool keepPause=false)
-        {Clear("감지 모드 변경");if(!keepPause)PausedUntil=DateTime.MinValue;Completed=0;}
+        {Clear(T("감지 모드 변경","Mode changed"));if(!keepPause)PausedUntil=DateTime.MinValue;Completed=0;}
 
         void Remove(Guid key,string reason)
         {
@@ -152,30 +154,30 @@ namespace ReturnBell
                 // Codex aborts refer to a specific turn. Antigravity reports cancellation per conversation.
                 if(waiting.TryGetValue(signal.Thread,out var older) &&
                     (signal.Kind!=SignalKind.Abort || older.Turn==signal.Turn))
-                    Remove(signal.Thread,signal.Kind==SignalKind.Start?"같은 대화에서 새 작업 시작":
-                        signal.Kind==SignalKind.Error?"작업 오류":signal.Kind==SignalKind.Cancel?"작업 취소":"작업 중단");
+                    Remove(signal.Thread,signal.Kind==SignalKind.Start?T("같은 대화에서 새 작업 시작","New task in the same chat"):
+                        signal.Kind==SignalKind.Error?T("작업 오류","Task error"):signal.Kind==SignalKind.Cancel?T("작업 취소","Task cancelled"):T("작업 중단","Task interrupted"));
                 return;
             }
             seen.Add(signal.Turn);history.Enqueue(signal.Turn);
             if(history.Count>2048)seen.Remove(history.Dequeue());
             Completed++;
             if(Paused(now) || signal.Utc<PausedUntil)
-            {Record("작업 완료 감지 · 쉬는 중이라 알림 생략");return;}
-            Remove(signal.Thread,"같은 대화의 새 답변으로 교체");
-            Record("작업 완료 감지");
+            {Record(T("작업 완료 감지 · 쉬는 중이라 알림 생략","Reply received · Alerts paused"));return;}
+            Remove(signal.Thread,T("같은 대화의 새 답변으로 교체","New reply in the same chat"));
+            Record(T("작업 완료 감지","Reply received"));
             waiting[signal.Thread]=new Job{Turn=signal.Turn,When=signal.Utc};
         }
         internal void Dismiss()
         {
             if(Visible==null)return;
-            Released("알림 창 닫기",Visible.Threads.Distinct().Count());
+            Released(T("알림 창 닫기","Alert dismissed"),Visible.Threads.Distinct().Count());
             foreach(var key in Visible.Threads)waiting.Remove(key);
             Visible=null;
         }
         internal void Snooze(DateTime now)
         {
             if(Visible==null || Visible.Snoozes>=2)return;
-            Record("2분 뒤 다시 알림 예약 · "+(Visible.Snoozes+1)+"회차");
+            Record(T("2분 뒤 다시 알림 예약 · "+(Visible.Snoozes+1)+"회차","Snoozed for 2 min · "+(Visible.Snoozes+1)+"/2"));
             foreach(var key in Visible.Threads)
             {
                 var job=waiting[key];
@@ -204,7 +206,7 @@ namespace ReturnBell
             if(focused)
             {
                 focusedSince=focusedSince??now;
-                if(now-focusedSince.Value>=TimeSpan.FromSeconds(3))Clear("앱 복귀 감지 (활성 창 3초)");
+                if(now-focusedSince.Value>=TimeSpan.FromSeconds(3))Clear(T("앱 복귀 감지 (활성 창 3초)","Back in the app (active for 3s)"));
                 return;
             }
             focusedSince=null;
@@ -239,12 +241,12 @@ namespace ReturnBell
         }
         internal string Next(DateTime now)
         {
-            if(Paused(now))return PausedUntil.ToLocalTime().ToString("HH:mm")+"에 다시 켜져요.";
-            if(Count==0)return "답변 후 1분 안에 돌아오시면 조용히 있을게요.";
-            if(Visible!=null)return "알림을 표시하고 있어요.";
+            if(Paused(now))return T("","Resuming at ")+PausedUntil.ToLocalTime().ToString("HH:mm")+T("에 다시 켜져요.","");
+            if(Count==0)return T("답변 후 1분 안에 돌아오시면 조용히 있을게요.","No alerts if you return within a minute.");
+            if(Visible!=null)return T("알림을 표시하고 있어요.","Alert on screen");
             var due=waiting.Values.Select(j=>j.Manual??(j.Delivered<4?j.When.AddMinutes(Labels.Alerts[j.Delivered]):DateTime.MaxValue)).Min();
-            if(due==DateTime.MaxValue)return "복귀를 기다리고 있어요.";
-            return "다음 알림까지 "+Math.Max(0,(int)Math.Ceiling((due-now).TotalSeconds))+"초";
+            if(due==DateTime.MaxValue)return T("복귀를 기다리고 있어요.","Waiting for you to return");
+            return T("다음 알림까지 ","Next alert in ")+Math.Max(0,(int)Math.Ceiling((due-now).TotalSeconds))+T("초","s");
         }
     }
 }
