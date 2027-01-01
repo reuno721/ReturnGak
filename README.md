@@ -6,9 +6,9 @@
 
 코덱스와 안티그래비티가 답변을 마치면 1분을 기다립니다. 그사이에 해당 앱으로 돌아오면 조용히 넘어갑니다. 다른 일을 계속하고 있으면 화면 오른쪽 아래에 알림을 띄웁니다.
 
-**[복귀각 v1.3.0 다운로드 · Windows ZIP](https://github.com/reuno721/ReturnGak/releases/download/v1.3.0/ReturnGak-v1.3.0-win.zip)** · [릴리스 및 SHA-256](https://github.com/reuno721/ReturnGak/releases/latest) · [사용법](#사용법) · [빌드](#빌드)
+**[복귀각 v1.3.1 다운로드 · Windows ZIP](https://github.com/reuno721/ReturnGak/releases/download/v1.3.1/ReturnGak-v1.3.1-win.zip)** · [릴리스 및 SHA-256](https://github.com/reuno721/ReturnGak/releases/latest) · [사용법](#사용법) · [빌드](#빌드)
 
-**[Download for Windows (ZIP)](https://github.com/reuno721/ReturnGak/releases/download/v1.3.0/ReturnGak-v1.3.0-win.zip)** · [Quick Start.txt](docs/Quick%20Start.txt)
+**[Download for Windows (ZIP)](https://github.com/reuno721/ReturnGak/releases/download/v1.3.1/ReturnGak-v1.3.1-win.zip)** · [Quick Start.txt](docs/Quick%20Start.txt)
 
 <p>
   <img src="docs/images/Both.png" width="405" alt="코덱스와 안티그래비티를 함께 감지하는 복귀각 메인 창">
@@ -38,7 +38,7 @@
 
 - 답변이 끝난 뒤 [1분](docs/images/Notice-First.png), [3분](docs/images/Notice-Three.png), [5분](docs/images/Notice-Five.png), [10분](docs/images/Notice-Last.png)에 알립니다. 처음 세 번은 10초간 표시합니다. 마지막 알림은 복귀하거나 직접 닫을 때까지 유지됩니다.
 - **해당 앱이 3초간 활성 창이면** 그 앱의 대기 알림을 모두 해제합니다. 다른 모니터에 창이 보이기만 하면 대기가 계속됩니다. 같은 앱의 다른 대화를 보고 있어도 복귀로 처리합니다.
-- **네, 이제 일할게요 ㅜ**를 누르면 해당 앱을 앞으로 가져옵니다. 알림의 ×를 누르면 해당 알림의 남은 예약을 취소합니다.
+- **네, 이제 일할게요 ㅜ**를 한 번 누르면 해당 앱을 앞으로 가져옵니다. 전환이 확인되면 표시된 알림은 즉시 해제됩니다. 알림의 ×를 누르면 해당 알림의 남은 예약을 취소합니다.
 - **2분만 더요**를 누르면 자동 알림을 멈추고 2분 뒤 다시 알려줍니다. 각 알림을 최대 두 번 미룰 수 있습니다.
 - **30분 쉬기**는 두 앱에 함께 적용됩니다. 대기 중인 알림을 비우고 쉬는 동안은 새 알림을 예약하지 않습니다.
 
@@ -70,7 +70,7 @@
 
 ## English
 
-**[Download ReturnGak 1.3.0 for Windows (ZIP)](https://github.com/reuno721/ReturnGak/releases/download/v1.3.0/ReturnGak-v1.3.0-win.zip)** · [Quick start](docs/Quick%20Start.txt)
+**[Download ReturnGak 1.3.1 for Windows (ZIP)](https://github.com/reuno721/ReturnGak/releases/download/v1.3.1/ReturnGak-v1.3.1-win.zip)** · [Quick start](docs/Quick%20Start.txt)
 
 Extract the ZIP and run **복귀각.exe**. Requires Windows and .NET Framework 4.8. No installation is needed.
 
@@ -81,7 +81,7 @@ ReturnGak uses Korean if your Windows display language is Korean and English oth
   <img src="docs/images/EN-Notice-First.png" width="354" alt="An Antigravity reminder with return and snooze buttons">
 </p>
 
-Select **Both** to monitor Codex and Antigravity independently. Alerts appear after 1, 3, 5 and 10 minutes. Keeping either app active for three seconds clears its alerts across all chats. **Timer** pauses monitoring for a timed break.
+Select **Both** to monitor Codex and Antigravity independently. Alerts appear after 1, 3, 5 and 10 minutes. Clicking **OK, back to work** clears the displayed alert as soon as the app comes forward. Keeping either app active for three seconds clears its alerts across all chats. **Timer** pauses monitoring for a timed break.
 
 Codex mode reads local session events. Antigravity mode adds a Stop hook to your user configuration and removes it when you disable that mode or quit normally. Settings and activity logs stay on your PC. See the [English guide](docs/Quick%20Start.txt) for file paths, updates and removal.
 

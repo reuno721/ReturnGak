@@ -167,12 +167,16 @@ namespace ReturnBell
             Record(T("작업 완료 감지","Reply received"));
             waiting[signal.Thread]=new Job{Turn=signal.Turn,When=signal.Utc};
         }
-        internal void Dismiss()
+        internal void Dismiss()=>ReleaseNotice(Visible,T("알림 창 닫기","Alert dismissed"));
+        internal void Returned(Notice clicked)=>ReleaseNotice(clicked,T("복귀 버튼 · 앱 전환 확인","Return button · App activated"));
+        void ReleaseNotice(Notice notice,string reason)
         {
-            if(Visible==null)return;
-            Released(T("알림 창 닫기","Alert dismissed"),Visible.Threads.Distinct().Count());
-            foreach(var key in Visible.Threads)waiting.Remove(key);
+            // A delayed activation must never acknowledge a newer alert.
+            if(notice==null || notice!=Visible)return;
+            Released(reason,notice.Threads.Distinct().Count());
+            foreach(var key in notice.Threads)waiting.Remove(key);
             Visible=null;
+            if(Count==0)focusedSince=null;
         }
         internal void Snooze(DateTime now)
         {

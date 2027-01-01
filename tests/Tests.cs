@@ -114,6 +114,15 @@ namespace ReturnBell
             Check(q.Count==0 && q.Visible==null,"return cancels manual");
             q=One();q.Tick(At(60),false);q.Dismiss();q.Tick(At(200),false);
             Check(q.Visible==null && q.Count==0,"dismiss");
+            q=One();q.Tick(At(60),false);
+            var clicked=q.Visible;
+            q.Accept(new Signal(Guid.NewGuid(),Guid.NewGuid(),At(61),SignalKind.Complete),At(61));
+            q.Returned(clicked);
+            Check(q.Visible==null && q.Count==1,"return button clears only displayed replies immediately");
+            q.Tick(At(121),false);q.Returned(clicked);
+            Check(q.Visible!=null && q.Count==1,"stale return cannot clear a different alert");
+            q.Returned(q.Visible);q.Tick(At(700),false);
+            Check(q.Visible==null && q.Count==0,"no repeats after a successful return");
             q=One();q.Accept(new Signal(chat,Guid.NewGuid(),At(45),SignalKind.Start),At(45));
             q.Tick(At(61),false);Check(q.Count==0,"next turn");
             q=One();q.Accept(new Signal(chat,turn,At(3),SignalKind.Abort),At(3));
@@ -154,6 +163,11 @@ namespace ReturnBell
         }
         static void TestBoth()
         {
+            var returned=Both();
+            returned.Tick(At(60),null);
+            returned.Codex.Returned(returned.Codex.Visible);
+            Check(returned.Codex.Count==0 && returned.Antigravity.Visible!=null,
+                "Codex button immediately clears Codex only");
             // Even identical IDs from independent providers must not merge.
             var m=Both();
             Check(m.Count==2,"independent provider IDs");

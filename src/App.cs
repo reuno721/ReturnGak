@@ -13,7 +13,7 @@ using static ReturnBell.Lang;
 
 [assembly:System.Reflection.AssemblyTitle("복귀각")]
 [assembly:System.Reflection.AssemblyProduct("복귀각")]
-[assembly:System.Reflection.AssemblyVersion("1.3.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.3.1.0")]
 
 namespace ReturnBell
 {
@@ -26,6 +26,7 @@ namespace ReturnBell
             internal Nudge Popup;
             internal long Order;
             internal Notice Shown,Sample;
+            internal bool Opening;
             internal Forms.ToolStripMenuItem OpenItem,ClearItem;
             internal Channel(Mode source,Reminder queue){Source=source;Queue=queue;}
         }
@@ -319,7 +320,7 @@ namespace ReturnBell
                 c.Popup?.Close();c.Popup=null;c.Shown=desired;
                 if(desired==null)continue;
                 Action<Round> preview=desired==c.Sample?r=>DemoStep(c,r):null;
-                c.Popup=new Nudge(desired,c.Source,minutes,()=>Open(c),()=>Later(c),()=>Dismiss(c),preview);
+                c.Popup=new Nudge(desired,c.Source,minutes,()=>Open(c,desired),()=>Later(c),()=>Dismiss(c),preview);
                 if(preview==null)
                 {
                     c.Popup.ContentRendered+=(sender,e)=>{
@@ -394,10 +395,24 @@ namespace ReturnBell
             else c.Queue.Dismiss();
             Update();
         }
-        void Open(Channel c)
+        async void Open(Channel c,Notice clicked=null)
         {
             if(c.Sample!=null || c.Source==Mode.Timer){Dismiss(c,true);return;}
-            if(Desktop.Open(c.Source))return;
+            var popup=c.Popup;
+            bool Current()=>!disposing && !locked && !sleeping && mode.Includes(c.Source) &&
+                (clicked==null || (c.Popup==popup && c.Queue.Visible==clicked));
+            if(c.Opening || !Current())return;
+            c.Opening=true;
+            bool opened;
+            try {opened=await Desktop.OpenAsync(c.Source,Current);}
+            finally {c.Opening=false;}
+            if(!Current())return;
+            if(opened)
+            {
+                if(clicked!=null){c.Queue.Returned(clicked);Update();}
+                return;
+            }
+            if(clicked!=null)log.Write(c.Source,T("복귀 버튼 · 앱 전환 실패","Return button · App activation failed"));
             if(c.Popup!=null && c.Popup.IsVisible)c.Popup.Failed();
             else MessageBox.Show(T(c.Source.Name()+" 창을 열 수 없어요. PC 앱이 실행 중인지 확인해 주세요.",
                 "Could not open "+c.Source.Name()+". Check that the desktop app is running."),AppName);

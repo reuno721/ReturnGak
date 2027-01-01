@@ -2,7 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
 using Microsoft.Win32;
@@ -14,6 +14,7 @@ namespace ReturnBell
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w,out int pid);
         [DllImport("user32.dll")] static extern bool IsIconic(IntPtr w);
+        [DllImport("user32.dll")] static extern bool IsWindow(IntPtr w);
         [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr w,int how);
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr w);
         [DllImport("user32.dll",EntryPoint="GetWindowLongW")] static extern int GetLong(IntPtr h,int index);
@@ -83,12 +84,33 @@ namespace ReturnBell
             }
             return IntPtr.Zero;
         }
-        internal static bool Open(Mode mode)
+        internal static async Task<bool> OpenAsync(Mode mode,Func<bool> current)
         {
             var hwnd=Target(mode);
             if(hwnd==IntPtr.Zero) return false;
-            if(IsIconic(hwnd)) ShowWindowAsync(hwnd,9);
-            return SetForegroundWindow(hwnd) || Foreground()==mode;
+            var previous=GetForegroundWindow();
+            // SW_RESTORE is queued on the target's UI thread. Wait without blocking our popup.
+            if(IsIconic(hwnd))
+            {
+                ShowWindowAsync(hwnd,9);
+                for(int i=0;i<20 && IsIconic(hwnd);i++)
+                {
+                    await Task.Delay(40);
+                    if(!current())return false;
+                }
+            }
+            // A foreground request can finish asynchronously. Retry once, never over a new app.
+            for(int attempt=0;attempt<2;attempt++)
+            {
+                if(!current() || !IsWindow(hwnd) || IsIconic(hwnd))return false;
+                var front=GetForegroundWindow();
+                if(front==hwnd)return true;
+                if(front!=IntPtr.Zero && front!=previous)return Foreground()==mode;
+                SetForegroundWindow(hwnd);
+                if(GetForegroundWindow()==hwnd && !IsIconic(hwnd))return true;
+                await Task.Delay(120);
+            }
+            return current() && !IsIconic(hwnd) && Foreground()==mode;
         }
 
         const string RunPath=@"Software\Microsoft\Windows\CurrentVersion\Run";
