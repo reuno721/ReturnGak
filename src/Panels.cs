@@ -312,8 +312,8 @@ namespace ReturnBell
                     hookError?T("안티그래비티 연결 설정을 확인해 주세요.","Check your Antigravity hook settings."):
                     !connected?T("코덱스 PC 앱에서 대화를 시작해 주세요.","Start a chat in the Codex desktop app."):
                     both?T("코덱스와 안티그래비티를 함께 감지해요.","Monitoring Codex and Antigravity together."):q.Next(now);
-                notes.Text=both?T("한 앱을 3초간 보면 그 앱의 알림만 멈춰요.","Stay in an app for 3s to clear only its alerts."):
-                    T(mode.Name()+" 창에 3초 머물면 알림이 멈춰요.","Stay in "+mode.Name()+" for 3s to clear its alerts.");
+                notes.Text=both?T("돌아간 앱의 알림만 바로 멈춰요.","Switch back to clear just that app’s alerts."):
+                    T(mode.Name()+" 창으로 돌아가면 알림이 바로 멈춰요.","Switch to "+mode.Name()+" to clear alerts instantly.");
             }
             bool details=both && !paused && (watches.Count>0 || !connected || error);
             firstLabel.Text=details?Mode.Codex.Name():T("답변 후 알림","Alerts after a reply");

@@ -5,10 +5,42 @@ using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Threading;
 using Microsoft.Win32;
 
 namespace ReturnBell
 {
+    // Watch only foreground window changes. No keyboard, mouse or window title data.
+    internal sealed class ForegroundWatch : IDisposable
+    {
+        const uint EventSystemForeground=0x0003;
+        delegate void WinEventProc(IntPtr hook,uint evt,IntPtr window,int obj,int child,uint thread,uint timestamp);
+        [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint first,uint last,IntPtr module,
+            WinEventProc callback,uint process,uint thread,uint flags);
+        [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
+        readonly WinEventProc callback;
+        IntPtr handle;
+        internal bool Listening=>handle!=IntPtr.Zero;
+        internal ForegroundWatch(Dispatcher dispatcher,Action<Mode?,DateTime> changed)
+        {
+            callback=(hook,evt,window,obj,child,thread,timestamp)=>{
+                if(!Listening || dispatcher.HasShutdownStarted)return;
+                int elapsed=unchecked(Environment.TickCount-(int)timestamp);
+                var when=DateTime.UtcNow.AddMilliseconds(-Math.Max(0,elapsed));
+                // Keep the event HWND even when focus moves again before dispatch.
+                dispatcher.BeginInvoke(new Action(()=>{
+                    if(Listening)changed(Desktop.Identify(window),when);
+                }));
+            };
+            handle=SetWinEventHook(EventSystemForeground,EventSystemForeground,IntPtr.Zero,callback,0,0,0);
+        }
+        public void Dispose()
+        {
+            if(Listening)UnhookWinEvent(handle);
+            handle=IntPtr.Zero;
+        }
+    }
+
     internal static class Desktop
     {
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
@@ -47,9 +79,9 @@ namespace ReturnBell
             catch(Exception ex) when(ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception
                 || ex is NotSupportedException || ex is IOException){return false;}
         }
-        internal static Mode? Foreground()
+        internal static Mode? Foreground()=>Identify(GetForegroundWindow());
+        internal static Mode? Identify(IntPtr h)
         {
-            var h=GetForegroundWindow();
             if(h==IntPtr.Zero || GetWindowThreadProcessId(h,out var pid)==0) return null;
             if(h==checkedHandle && pid==checkedPid && DateTime.UtcNow<validUntil) return recognized;
             checkedHandle=h;checkedPid=pid;validUntil=DateTime.UtcNow.AddSeconds(10);

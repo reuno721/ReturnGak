@@ -39,7 +39,7 @@ namespace ReturnBell
                 var m=new Monitors(log);m.Select(Mode.Both);
                 var reply=new Signal(chat,turn,t,SignalKind.Complete);
                 m.Codex.Accept(reply,t);m.Codex.Accept(reply,t);m.Antigravity.Accept(reply,t);
-                m.Tick(At(1),Mode.Codex);m.Tick(At(4),Mode.Codex);m.Tick(At(60),null);
+                m.Tick(At(1),Mode.Codex);m.Tick(At(60),null);
                 var popup=m.Antigravity.Visible;
                 log.Shown(Mode.Antigravity,popup);log.Shown(Mode.Antigravity,popup);
                 log.Shown(Mode.Codex,new Notice(Round.First,Array.Empty<Guid>(),t));
@@ -67,7 +67,7 @@ namespace ReturnBell
                 english.Antigravity.Accept(reply,t);
                 english.Tick(At(60),null);
                 log.Shown(Mode.Antigravity,english.Antigravity.Visible);
-                english.Tick(At(61),Mode.Antigravity);english.Tick(At(64),Mode.Antigravity);
+                english.Tick(At(61),Mode.Antigravity);
                 string tail=File.ReadAllText(log.FileName).Substring(output.Length);
                 Check(tail.Contains("[Antigravity] Reply received") && tail.Contains("Alert 1 (1 min) shown") &&
                     tail.Contains("Back in the app") && !tail.Any(ch=>ch>='가' && ch<='힣'),"English log");
@@ -100,16 +100,16 @@ namespace ReturnBell
             q.Tick(At(190),false);q.Tick(At(300),false);Check(q.Visible?.Round==Round.Five,"five");
             q.Tick(At(600),false);Check(q.Visible?.Round==Round.Last,"last");
             q.Tick(At(1801),false);Check(q.Visible?.Round==Round.Last,"last remains");
-            q=One();q.Tick(At(1),true);q.Tick(At(4),true);q.Tick(At(70),false);
-            Check(q.Count==0 && q.Visible==null,"early return");
-            q=One();q.Tick(At(5),true);q.Tick(At(7),false);q.Tick(At(60),false);
-            Check(q.Visible!=null,"short visit");
+            q=One();q.Tick(At(1),true);
+            Check(q.Count==0 && q.Visible==null,"already foreground when the completion arrives");
+            q.Tick(At(60),false);Check(q.Visible==null,"no alert after a brief visit");
+            q=One();q.Tick(At(60),false);
             q.Snooze(At(66));q.Tick(At(180),false);Check(q.Visible==null,"suppress last");
             q.Tick(At(186),false);Check(q.Visible?.Round==Round.Snooze,"manual 120");
             q.Snooze(At(187));q.Tick(At(306),false);Check(q.Visible==null,"no automatic after snooze");
             q.Tick(At(307),false);Check(q.Visible?.Snoozes==2,"twice");
             q.Snooze(At(308));Check(q.Visible!=null,"no third snooze");
-            q.Tick(At(310),true);q.Tick(At(313),true);Check(q.Count==0,"cancel final");
+            q.Tick(At(310),true);Check(q.Count==0,"cancel final immediately");
             q=One();q.Tick(At(60),false);q.Snooze(At(60));q.Tick(At(64),true);q.Tick(At(67),true);q.Tick(At(180),false);
             Check(q.Count==0 && q.Visible==null,"return cancels manual");
             q=One();q.Tick(At(60),false);q.Dismiss();q.Tick(At(200),false);
@@ -186,14 +186,42 @@ namespace ReturnBell
                 m=Both();m.Select(source);m.Select(Mode.Both);m.Tick(At(60),null);
                 Check(m.Count==1 && (source==Mode.Codex?m.Codex:m.Antigravity).Visible!=null,"keep active "+source);
             }
-            m=Both();m.Tick(At(1),Mode.Codex);m.Tick(At(3),Mode.Antigravity);m.Tick(At(5),Mode.Codex);
-            Check(m.Count==2,"brief visits are separate");
+            m=Both();m.ForegroundChanged(Mode.Codex,At(1));m.ForegroundChanged(null,At(1.08));
+            Check(m.Codex.Count==0 && m.Antigravity.Count==1,"80ms visit followed by external link clears Codex only");
+            m.Tick(At(60),null);
+            Check(m.Codex.Visible==null && m.Antigravity.Visible!=null,"no repeat for the visited app");
+            m.ForegroundChanged(Mode.Antigravity,At(61));
+            Check(!m.Showing && m.Count==0,"window activation dismisses an on-screen notice immediately");
+            m=Both();
             m.Pause(t,true);m.Select(Mode.Codex);m.Select(Mode.Both);
             Check(m.Count==0 && m.Codex.Paused(At(100)) && m.Antigravity.Paused(At(100)),"shared break");
             m=Both();m.Select(Mode.Timer);m.Timer.StartTimer(t,5);m.Tick(At(300),null);
             Check(m.Count==1 && m.Timer.Visible?.Round==Round.Timer,"exclusive timer");
             m.Select(Mode.Both);
             Check(!m.Showing && m.Count==0,"back to both");
+        }
+        static void TestQuickReturn()
+        {
+            var m=new Monitors();
+            m.Select(Mode.Both);
+            m.ForegroundChanged(Mode.Codex,At(1));
+            m.ForegroundChanged(null,At(1.09));
+            m.Codex.Accept(new Signal(chat,turn,At(1.04),SignalKind.Complete),At(1.5));
+            Check(m.Codex.Count==0,"completion while active, link opened before next poll");
+            m.Codex.Accept(new Signal(chat,Guid.NewGuid(),At(1.2),SignalKind.Complete),At(1.5));
+            Check(m.Codex.Count==1,"reply after leaving still scheduled");
+            m.Codex.Accept(new Signal(Guid.NewGuid(),Guid.NewGuid(),At(3),SignalKind.Complete),At(3));
+            m.ForegroundChanged(Mode.Codex,At(2));
+            m.ForegroundChanged(null,At(2.1));
+            Check(m.Codex.Count==1,"delayed focus event cannot clear a newer reply");
+            m.Tick(At(63),null);
+            Check(m.Codex.Visible!=null,"reply outside app can still trigger an alert");
+            m.Codex.Snooze(At(64));
+            m.ForegroundChanged(Mode.Codex,At(65));
+            Check(m.Codex.Count==0 && !m.Codex.ManualDue.HasValue,"snoozed alert clears on activation");
+            m.Select(Mode.Timer);m.Timer.StartTimer(At(70),5);
+            m.ForegroundChanged(Mode.Codex,At(71));
+            Check(m.Timer.Deadline.HasValue,"AI window changes leave standalone timer running");
         }
         static void TestBothInputs(ConcurrentQueue<Signal> live)
         {
@@ -395,7 +423,7 @@ namespace ReturnBell
             {
                 TestLanguages();
                 Lang.Apply("ko");
-                TestTime();TestBoth();TestReader();TestActivityLog();
+                TestTime();TestBoth();TestQuickReturn();TestReader();TestActivityLog();
                 var app=new Application {ShutdownMode=ShutdownMode.OnExplicitShutdown};
                 TestUi("ko");
                 TestUi("en");

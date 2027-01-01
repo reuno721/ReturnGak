@@ -28,11 +28,13 @@ namespace ReturnBell
             Timer=new Reminder(Mode.Timer,log);
         }
         internal Mode Selected {get;private set;}
+        Mode? active;
         internal Reminder Primary=>Selected==Mode.Timer?Timer:Selected==Mode.Antigravity?Antigravity:Codex;
         internal int Count=>Codex.Count+Antigravity.Count+Timer.Count;
         internal bool Showing=>Codex.Visible!=null || Antigravity.Visible!=null || Timer.Visible!=null;
         internal void Select(Mode next)
         {
+            active=null;
             // A break applies to both AIs even when the selection changes.
             if(next==Mode.Timer){Codex.Reset();Antigravity.Reset();}
             else
@@ -58,14 +60,24 @@ namespace ReturnBell
                 bridge.SchedulerCount(Antigravity.Completed);
             }
         }
+        // When a link opens in another app, the source was active until this switch.
+        // This also covers completions still in the file watcher or hook queue.
+        internal void ForegroundChanged(Mode? front,DateTime when)
+        {
+            if(Selected.Includes(Mode.Codex) && (front==Mode.Codex || active==Mode.Codex))
+                Codex.Focused(when);
+            if(Selected.Includes(Mode.Antigravity) && (front==Mode.Antigravity || active==Mode.Antigravity))
+                Antigravity.Focused(when);
+            active=front;
+        }
         internal void Tick(DateTime now,Mode? front)
         {
             if(Selected.Includes(Mode.Codex))Codex.Tick(now,front==Mode.Codex);
             if(Selected.Includes(Mode.Antigravity))Antigravity.Tick(now,front==Mode.Antigravity);
             if(Selected==Mode.Timer)Timer.Tick(now,false);
         }
-        internal void Suspend(){Codex.Suspend();Antigravity.Suspend();Timer.Suspend();}
-        internal void Resume(DateTime now){Codex.Resume(now);Antigravity.Resume(now);Timer.Resume(now);}
+        internal void Suspend(){active=null;Codex.Suspend();Antigravity.Suspend();Timer.Suspend();}
+        internal void Resume(DateTime now){active=null;Codex.Resume(now);Antigravity.Resume(now);Timer.Resume(now);}
     }
 
     internal sealed class Notice
@@ -104,7 +116,8 @@ namespace ReturnBell
         readonly HashSet<Guid> seen=new HashSet<Guid>();
         readonly Queue<Guid> history=new Queue<Guid>();
         readonly Dictionary<Guid,DateTime> latest=new Dictionary<Guid,DateTime>();
-        DateTime? focusedSince;
+        DateTime lastActive;
+        static string FocusReason=>T("앱 복귀 감지 (창 활성화)","Back in the app (window activated)");
         DateTime quietUntil;
         bool suspended;
         internal DateTime PausedUntil { get; private set; }
@@ -128,10 +141,10 @@ namespace ReturnBell
         internal void Clear(string reason=null)
         {
             if(Count>0 || Deadline.HasValue)Released(reason??T("직접 취소","Cancelled manually"),Count);
-            waiting.Clear();Visible=null;focusedSince=null;Deadline=null;
+            waiting.Clear();Visible=null;Deadline=null;
         }
         internal void Reset(bool keepPause=false)
-        {Clear(T("감지 모드 변경","Mode changed"));if(!keepPause)PausedUntil=DateTime.MinValue;Completed=0;}
+        {Clear(T("감지 모드 변경","Mode changed"));lastActive=DateTime.MinValue;if(!keepPause)PausedUntil=DateTime.MinValue;Completed=0;}
 
         void Remove(Guid key,string reason)
         {
@@ -165,6 +178,7 @@ namespace ReturnBell
             {Record(T("작업 완료 감지 · 쉬는 중이라 알림 생략","Reply received · Alerts paused"));return;}
             Remove(signal.Thread,T("같은 대화의 새 답변으로 교체","New reply in the same chat"));
             Record(T("작업 완료 감지","Reply received"));
+            if(signal.Utc<=lastActive){Released(FocusReason);return;}
             waiting[signal.Thread]=new Job{Turn=signal.Turn,When=signal.Utc};
         }
         internal void Dismiss()=>ReleaseNotice(Visible,T("알림 창 닫기","Alert dismissed"));
@@ -176,7 +190,6 @@ namespace ReturnBell
             Released(reason,notice.Threads.Distinct().Count());
             foreach(var key in notice.Threads)waiting.Remove(key);
             Visible=null;
-            if(Count==0)focusedSince=null;
         }
         internal void Snooze(DateTime now)
         {
@@ -192,28 +205,32 @@ namespace ReturnBell
             Visible=null;
         }
         internal DateTime? ManualDue=>waiting.Values.Select(j=>j.Manual).Min();
-        internal void Suspend(){suspended=true;focusedSince=null;}
+        internal void Suspend(){suspended=true;}
         internal void Resume(DateTime now)
-        {suspended=false;quietUntil=now.AddSeconds(5);focusedSince=null;}
+        {suspended=false;quietUntil=now.AddSeconds(5);}
         internal bool Quiet(DateTime now)=>suspended||now<quietUntil;
+        internal void Focused(DateTime when)
+        {
+            if(source==Mode.Timer || suspended || when<lastActive)return;
+            lastActive=when;
+            if(Count==0)return;
+            // An older foreground event must not clear a later reply.
+            if(waiting.Values.All(j=>j.When<=when)){Clear(FocusReason);return;}
+            foreach(var key in waiting.Where(p=>p.Value.When<=when).Select(p=>p.Key).ToArray())
+                Remove(key,FocusReason);
+        }
         internal void Tick(DateTime now,bool focused)
         {
             if(Visible!=null && now>=Visible.HideAt)Visible=null;
-            if(suspended || Paused(now)){focusedSince=null;return;}
+            if(suspended || Paused(now))return;
             if(Deadline.HasValue && now>=Deadline.Value && !Quiet(now))
             {
                 Deadline=null;
                 waiting[Guid.Empty]=new Job{When=now,Delivered=4};
                 Visible=new Notice(Round.Timer,new[]{Guid.Empty},now);
             }
-            if(Count==0){focusedSince=null;return;}
-            if(focused)
-            {
-                focusedSince=focusedSince??now;
-                if(now-focusedSince.Value>=TimeSpan.FromSeconds(3))Clear(T("앱 복귀 감지 (활성 창 3초)","Back in the app (active for 3s)"));
-                return;
-            }
-            focusedSince=null;
+            if(focused){Focused(now);return;}
+            if(Count==0)return;
             if(Quiet(now))return;
             var due=new List<Guid>();
             Round round=Round.First;

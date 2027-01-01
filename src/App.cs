@@ -13,7 +13,7 @@ using static ReturnBell.Lang;
 
 [assembly:System.Reflection.AssemblyTitle("복귀각")]
 [assembly:System.Reflection.AssemblyProduct("복귀각")]
-[assembly:System.Reflection.AssemblyVersion("1.3.1.0")]
+[assembly:System.Reflection.AssemblyVersion("1.3.2.0")]
 
 namespace ReturnBell
 {
@@ -41,6 +41,7 @@ namespace ReturnBell
         Icon idle,waiting;
         Dashboard panel;
         AgBridge bridge;
+        ForegroundWatch foreground;
         Mode mode=>monitors.Selected;
         Mode prior;
         bool hookError;
@@ -235,6 +236,12 @@ namespace ReturnBell
             if(next==mode && save && !hookError)return;
             ClearDemo();
             monitors.Select(next);
+            if(mode==Mode.Timer){foreground?.Dispose();foreground=null;}
+            else
+            {
+                if(foreground==null)foreground=new ForegroundWatch(Dispatcher,OnForeground);
+                monitors.ForegroundChanged(Desktop.Foreground(),DateTime.UtcNow);
+            }
             if(mode!=Mode.Timer)prior=mode;
             if(!mode.Includes(Mode.Codex))StopCodex();
             else if(feed==null)
@@ -275,6 +282,13 @@ namespace ReturnBell
             else queue.StartTimer(DateTime.UtcNow,minutes);
             Update();
         }
+        void OnForeground(Mode? front,DateTime when)
+        {
+            if(disposing || locked || sleeping || mode==Mode.Timer)return;
+            int count=monitors.Count;
+            monitors.ForegroundChanged(front,when);
+            if(count!=monitors.Count)Update();
+        }
         void Tick()
         {
             if(disposing)return;
@@ -284,6 +298,7 @@ namespace ReturnBell
             {monitors.Resume(now);feed?.Recover();}
             clock=now;
             monitors.Collect(now,codexEvents,bridge);
+            // An app may already be in front when the completion arrives.
             Mode? front=!locked && !sleeping && mode!=Mode.Timer && monitors.Count>0?Desktop.Foreground():null;
             monitors.Tick(now,front);
             if(monitors.Showing)ClearDemo();
@@ -426,7 +441,12 @@ namespace ReturnBell
         {
             if(disposing) return;
             if(locked||sleeping){monitors.Suspend();ClearDemo();}
-            else {monitors.Resume(DateTime.UtcNow);feed?.Recover();}
+            else
+            {
+                monitors.Resume(DateTime.UtcNow);
+                if(mode!=Mode.Timer)monitors.ForegroundChanged(Desktop.Foreground(),DateTime.UtcNow);
+                feed?.Recover();
+            }
             Update();
         }
         void OnSession(object sender,SessionSwitchEventArgs e)
@@ -442,6 +462,7 @@ namespace ReturnBell
         protected override void OnExit(ExitEventArgs e)
         {
             disposing=true;
+            foreground?.Dispose();
             SystemEvents.SessionSwitch-=OnSession;SystemEvents.PowerModeChanged-=OnPower;
             timer.Stop();
             foreach(var c in channels)c.Queue.Clear(T("프로그램 종료","App closed"));
